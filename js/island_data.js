@@ -778,7 +778,7 @@ window.ISLAND_DATA = [
           {
             "id": "03_第09課_空城計_TYPO_3",
             "type": "typo_hunter",
-            "sentence": "那場大火後，居民們驚魂未定，久久無法平復心情。",
+            "sentence": "那場大火後，居民們驚魂未定，久久無法平複心情。",
             "wrong": "複",
             "correct": "復",
             "choices": [

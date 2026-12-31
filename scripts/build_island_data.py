@@ -403,6 +403,7 @@ def build_typo_items(exam_prefix, sec):
     for idx, it in enumerate(sec.get("items", [])):
         correct = it["correct"]
         wrong = it["wrong"]
+        assert wrong in it["sentence"], f"{exam_prefix} 改錯字題目未包含錯字「{wrong}」：{it['sentence']}"
         distractors = [c for c in CHAR_DISTRACTORS.get(correct, ["的", "得", "地"]) if c != correct and c != wrong]
         choices = [correct, wrong] + distractors[:2]
         # 確保有 4 個不重複選項
