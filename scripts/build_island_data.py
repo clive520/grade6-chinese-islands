@@ -112,11 +112,11 @@ CUSTOM_STAGE_ACTIVITIES = {
         "rhetoric_classify": {
             "id": "L08_RC_1",
             "prompt": "請辨析下列文言文中的「之」字用法，拖曳／點選歸類：",
-            "categories": ["代詞（指狐狸／牠）", "結構助詞（的）"],
+            "categories": ["代詞（牠／牠們）", "結構助詞（的）"],
             "items": [
-                {"text": "「百獸見『之』皆走」（《戰國策》）", "category": "代詞（指狐狸／牠）"},
+                {"text": "「百獸見『之』皆走」（《戰國策》）", "category": "代詞（牠／牠們）"},
                 {"text": "「天帝使我為百獸『之』王」", "category": "結構助詞（的）"},
-                {"text": "「虎求百獸而食『之』」", "category": "代詞（指百獸／牠們）"},
+                {"text": "「虎求百獸而食『之』」", "category": "代詞（牠／牠們）"},
                 {"text": "「狐假虎『之』威」", "category": "結構助詞（的）"}
             ],
             "explain": "動詞後的「之」多為代詞（牠／牠們）；名詞之間的「之」多為「的」。",
@@ -425,48 +425,120 @@ def build_typo_items(exam_prefix, sec):
     return items
 
 
+CURATED_MATCH_BOARDS = {
+    "01_第07課_大小剛好的鞋子": [
+        [
+            {"left": "（　）甸（ㄇㄧㄢˇ）", "right": "緬", "explain": "「緬」甸（ㄇㄧㄢˇ），東南亞國家。"},
+            {"left": "腳「踝」", "right": "ㄏㄨㄞˊ", "explain": "腳「踝」讀作ㄏㄨㄞˊ。"},
+            {"left": "呢（　）（ㄖㄨㄥˊ）", "right": "絨", "explain": "呢「絨」（ㄖㄨㄥˊ）為糸部。"},
+            {"left": "（　）起雨水（ㄐㄧㄢˋ）", "right": "濺", "explain": "「濺」（ㄐㄧㄢˋ）水部，表液體飛散。"}
+        ],
+        [
+            {"left": "下（　）（ㄅㄞˇ）", "right": "襬", "explain": "「襬」（ㄅㄞˇ）衣部，指衣服下緣。"},
+            {"left": "「弄」溼", "right": "ㄋㄨㄥˋ", "explain": "「弄」溼讀作ㄋㄨㄥˋ。"},
+            {"left": "（　）光（ㄧㄤˇ）", "right": "仰", "explain": "「仰」光（ㄧㄤˇ）為緬甸大城。"},
+            {"left": "腳跟「著」地", "right": "ㄓㄨㄛˊ", "explain": "「著」地讀作ㄓㄨㄛˊ（接觸）。"}
+        ]
+    ],
+    "02_第08課_狐假虎威": [
+        [
+            {"left": "《戰國（　）》（ㄘㄜˋ）", "right": "策", "explain": "《戰國「策」》（ㄘㄜˋ）。"},
+            {"left": "「劉」向", "right": "ㄌㄧㄡˊ", "explain": "西漢「劉」向讀作ㄌㄧㄡˊ。"},
+            {"left": "編（　）（ㄗㄨㄢˇ）", "right": "纂", "explain": "編「纂」（ㄗㄨㄢˇ），編輯整理。"},
+            {"left": "「寓」言", "right": "ㄩˋ", "explain": "「寓」言讀作ㄩˋ。"}
+        ],
+        [
+            {"left": "（　）蚌相爭（ㄩˋ）", "right": "鷸", "explain": "「鷸」（ㄩˋ）蚌相爭。"},
+            {"left": "威名顯「赫」", "right": "ㄏㄜˋ", "explain": "顯「赫」讀作ㄏㄜˋ。"},
+            {"left": "（　）懼不已（ㄨㄟˋ）", "right": "畏", "explain": "「畏」（ㄨㄟˋ）懼，害怕的意思。"},
+            {"left": "（　）猾的狐狸（ㄐㄧㄠˇ）", "right": "狡", "explain": "「狡」（ㄐㄧㄠˇ）猾，犬部。"}
+        ]
+    ],
+    "03_第09課_空城計": [
+        [
+            {"left": "街（　）失守（ㄊㄧㄥˊ）", "right": "亭", "explain": "街「亭」（ㄊㄧㄥˊ），三國地名。"},
+            {"left": "僅（　）殘兵（ㄕㄥˋ）", "right": "剩", "explain": "僅「剩」（ㄕㄥˋ），留存。"},
+            {"left": "西城「縣」", "right": "ㄒㄧㄢˋ", "explain": "「縣」讀作ㄒㄧㄢˋ。"},
+            {"left": "司馬「懿」", "right": "ㄧˋ", "explain": "司馬「懿」讀作ㄧˋ。"}
+        ],
+        [
+            {"left": "（　）國大軍（ㄨㄟˋ）", "right": "魏", "explain": "「魏」（ㄨㄟˋ）國，三國之一。"},
+            {"left": "軍旗（　）幟（ㄑㄧˊ）", "right": "旗", "explain": "「旗」幟（ㄑㄧˊ ㄓˋ）。"},
+            {"left": "堅守「崗」位", "right": "ㄍㄤˇ", "explain": "「崗」位讀作ㄍㄤˇ。"},
+            {"left": "（　）若違抗（ㄊㄤˇ）", "right": "倘", "explain": "「倘」（ㄊㄤˇ）若，假使。"}
+        ]
+    ],
+    "04_第10課_耶誕節": [
+        [
+            {"left": "（　）誕節（ㄧㄝˊ）", "right": "耶", "explain": "「耶」（ㄧㄝˊ）誕節。"},
+            {"left": "「郊」區", "right": "ㄐㄧㄠ", "explain": "「郊」區讀作ㄐㄧㄠ。"},
+            {"left": "（　）祥的笑容（ㄘˊ）", "right": "慈", "explain": "「慈」（ㄘˊ）祥，和藹仁慈。"},
+            {"left": "「壁」爐火光", "right": "ㄅㄧˋ", "explain": "「壁」爐讀作ㄅㄧˋ。"}
+        ],
+        [
+            {"left": "（　）啪作響（ㄆㄧ）", "right": "劈", "explain": "「劈」（ㄆㄧ）啪作響。"},
+            {"left": "「零」用錢", "right": "ㄌㄧㄥˊ", "explain": "「零」用錢讀作ㄌㄧㄥˊ。"},
+            {"left": "「厭」倦", "right": "ㄧㄢˋ", "explain": "「厭」倦讀作ㄧㄢˋ。"},
+            {"left": "（　）貴的祝福（ㄓㄣ）", "right": "珍", "explain": "「珍」（ㄓㄣ）貴。"}
+        ]
+    ],
+    "05_第11課_下午茶風波": [
+        [
+            {"left": "（　）紅層層（ㄈㄥ）", "right": "楓", "explain": "「楓」（ㄈㄥ）紅，木部。"},
+            {"left": "（　）復活潑（ㄏㄨㄟ）", "right": "恢", "explain": "「恢」（ㄏㄨㄟ）復，豎心旁。"},
+            {"left": "活「潑」", "right": "ㄆㄛ", "explain": "活「潑」讀作ㄆㄛ。"},
+            {"left": "草（　）果汁（ㄇㄟˊ）", "right": "莓", "explain": "草「莓」（ㄇㄟˊ），艸部。"}
+        ],
+        [
+            {"left": "（　）頭發燙（ㄜˊ）", "right": "額", "explain": "「額」（ㄜˊ）頭，頁部。"},
+            {"left": "「釀」成誤會", "right": "ㄋㄧㄤˋ", "explain": "「釀」成讀作ㄋㄧㄤˋ。"},
+            {"left": "（　）醉其中（ㄍㄨㄢˋ）", "right": "灌", "explain": "「灌」（ㄍㄨㄢˋ）醉，水部。"},
+            {"left": "嘴（　）乾澀（ㄔㄨㄣˊ）", "right": "脣", "explain": "嘴「脣」（ㄔㄨㄣˊ），肉部。"}
+        ]
+    ],
+    "06_第12課_橘子": [
+        [
+            {"left": "車（　）裡（ㄒㄧㄤ）", "right": "廂", "explain": "車「廂」（ㄒㄧㄤ），广部。"},
+            {"left": "「臉」頰通紅", "right": "ㄌㄧㄢˇ", "explain": "「臉」頰讀作ㄌㄧㄢˇ。"},
+            {"left": "包（　）（ㄈㄨˊ）", "right": "袱", "explain": "包「袱」（ㄈㄨˊ），衣部。"},
+            {"left": "凍（　）（ㄔㄨㄤ）", "right": "瘡", "explain": "凍「瘡」（ㄔㄨㄤ），疒部。"}
+        ],
+        [
+            {"left": "狼（　）不堪（ㄅㄟˋ）", "right": "狽", "explain": "狼「狽」（ㄅㄟˋ），犬部，形容困窘。"},
+            {"left": "感覺疲「憊」", "right": "ㄅㄟˋ", "explain": "疲「憊」讀作ㄅㄟˋ，心部。"},
+            {"left": "「淒」涼風聲", "right": "ㄑㄧ", "explain": "「淒」涼讀作ㄑㄧ。"},
+            {"left": "（　）道出口（ㄙㄨㄟˋ）", "right": "隧", "explain": "「隧」（ㄙㄨㄟˋ）道，阜部。"}
+        ]
+    ],
+    "07_學習地圖三四與閱讀階梯二": [
+        [
+            {"left": "《（　）鳥集》（ㄆㄧㄠ）", "right": "漂", "explain": "泰戈爾《「漂」鳥集》（ㄆㄧㄠ）。"},
+            {"left": "（　）思片刻（ㄔㄣˊ）", "right": "沉", "explain": "「沉」（ㄔㄣˊ）思。"},
+            {"left": "「寂」靜無聲", "right": "ㄐㄧˋ", "explain": "「寂」靜讀作ㄐㄧˋ。"},
+            {"left": "（　）孔之中（ㄊㄨㄥˊ）", "right": "瞳", "explain": "「瞳」（ㄊㄨㄥˊ）孔，目部。"}
+        ],
+        [
+            {"left": "「豁」然開朗", "right": "ㄏㄨㄛˋ", "explain": "「豁」然開朗讀作ㄏㄨㄛˋ。"},
+            {"left": "人生（　）思（ㄓㄜˊ）", "right": "哲", "explain": "「哲」（ㄓㄜˊ）思，智慧的思考。"},
+            {"left": "（　）言故事（ㄩˋ）", "right": "寓", "explain": "「寓」（ㄩˋ）言故事。"},
+            {"left": "字裡行間「推」敲", "right": "ㄊㄨㄟ", "explain": "「推」敲讀作ㄊㄨㄟ。"}
+        ]
+    ]
+}
+
+
 def build_match_boards(exam_prefix, sec):
-    pairs = []
-    for it in sec.get("items", []):
-        parts = it.get("parts", [])
-        explain = it.get("explain", "")
-        for i, (prompt, ans) in enumerate(parts):
-            if ans is None:
-                continue
-            # 判斷是考國字還是考注音
-            # Case A: prompt == "" -> 下一段會帶（ㄇㄧㄢˇ）之類的注音，ans 是國字
-            # Case B: prompt != "" -> prompt 是國字，ans 是注音
-            if prompt == "":
-                next_text = parts[i + 1][0] if i + 1 < len(parts) else ""
-                m = re.search(r"（([^）]+)）", next_text)
-                zhuyin = m.group(1) if m else ""
-                word_ctx = re.sub(r"（[^）]+）", "", next_text)[:3]
-                if zhuyin:
-                    pairs.append({
-                        "left": f"{zhuyin}（…{word_ctx}）" if word_ctx else zhuyin,
-                        "right": ans,
-                        "explain": explain
-                    })
-            else:
-                prev_text = parts[i - 1][0] if i > 0 and parts[i - 1][0] else ""
-                ctx = (prev_text[-2:] if prev_text else "") + prompt
-                pairs.append({
-                    "left": f"「{prompt}」（{ctx}）",
-                    "right": ans,
-                    "explain": explain
-                })
+    curated = CURATED_MATCH_BOARDS.get(exam_prefix, [])
     boards = []
-    for b_idx in range(0, len(pairs), 4):
-        chunk = pairs[b_idx:b_idx + 4]
-        if len(chunk) >= 3:
-            boards.append({
-                "id": f"{exam_prefix}_MATCH_{len(boards)+1}",
-                "type": "match_pairs",
-                "prompt": "請將左側的「字詞」與右側正確的「國字／注音」配對連起來：",
-                "pairs": chunk,
-                "explain": " | ".join(sorted(set(p["explain"] for p in chunk if p["explain"]))),
-                "tag": "字音字形配對"
-            })
+    for idx, chunk in enumerate(curated):
+        boards.append({
+            "id": f"{exam_prefix}_MATCH_{idx+1}",
+            "type": "match_pairs",
+            "prompt": "請將左側的「完整詞語」與右側正確的「國字／注音」配對連起來：",
+            "pairs": chunk,
+            "explain": " | ".join(p["explain"] for p in chunk),
+            "tag": "字音字形配對"
+        })
     return boards
 
 
@@ -526,7 +598,7 @@ def build_reading_qa(exam_prefix, sections):
                 if "字音" in it["q"] or "錯別字" in it["q"] or "注音" in it["q"]:
                     continue
                 qa_list.append({
-                    "id": f"{exam_prefix}_CHOICE_{idx+1}",
+                    "id": f"{exam_prefix}_CHOICE_{len(qa_list)+1}",
                     "type": "reading_qa",
                     "passageTitle": "課文重點深度檢核",
                     "passage": "",
