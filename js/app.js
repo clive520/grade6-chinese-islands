@@ -176,9 +176,8 @@ function renderLabelsLoop() {
   requestAnimationFrame(renderLabelsLoop);
 }
 
-// 啟動流程
+// 啟動流程（先綁定所有按鈕事件，避免雲端讀取異常時按鈕無反應）
 async function bootstrap() {
-  state.classConfig = await api.getClassConfig();
   populateLoginSelectors(state.classConfig);
 
   document.getElementById("btn-enter-map").addEventListener("click", async () => {
@@ -224,6 +223,13 @@ async function bootstrap() {
 
   initLabelNodes();
   renderLabelsLoop();
+
+  try {
+    state.classConfig = await api.getClassConfig();
+    populateLoginSelectors(state.classConfig);
+  } catch (err) {
+    console.warn("初始化雲端班級設定失敗：", err);
+  }
 }
 
 bootstrap();

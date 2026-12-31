@@ -73,10 +73,14 @@ class CloudAPI {
         return { ...DEFAULT_CLASS_CONFIG };
       }
     }
-    const { doc, getDoc } = this.fb;
-    const snap = await getDoc(doc(this.db, "islands_config", "classroom"));
-    if (snap.exists()) {
-      return { ...DEFAULT_CLASS_CONFIG, ...snap.data() };
+    try {
+      const { doc, getDoc } = this.fb;
+      const snap = await getDoc(doc(this.db, "islands_config", "classroom"));
+      if (snap.exists()) {
+        return { ...DEFAULT_CLASS_CONFIG, ...snap.data() };
+      }
+    } catch (err) {
+      console.warn("讀取雲端班級設定失敗，改用預設設定：", err);
     }
     return { ...DEFAULT_CLASS_CONFIG };
   }
@@ -106,9 +110,15 @@ class CloudAPI {
       const map = this._getLocalStudents();
       return map[key] || null;
     }
-    const { doc, getDoc } = this.fb;
-    const snap = await getDoc(doc(this.db, "islands_students", key));
-    return snap.exists() ? snap.data() : null;
+    try {
+      const { doc, getDoc } = this.fb;
+      const snap = await getDoc(doc(this.db, "islands_students", key));
+      return snap.exists() ? snap.data() : null;
+    } catch (err) {
+      console.warn("讀取雲端學生進度失敗，改用本機紀錄：", err);
+      const map = this._getLocalStudents();
+      return map[key] || null;
+    }
   }
 
   async saveStudentProgress(student, logs = []) {
