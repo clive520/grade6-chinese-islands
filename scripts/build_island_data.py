@@ -5,6 +5,7 @@
 import json
 import os
 import re
+import subprocess
 import sys
 
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -398,6 +399,67 @@ ISLAND_META = {
 }
 
 
+PREFIX_TO_LESSON_KEY = {
+    "01_第07課_大小剛好的鞋子": "L07",
+    "02_第08課_狐假虎威": "L08",
+    "03_第09課_空城計": "L09",
+    "04_第10課_耶誕節": "L10",
+    "05_第11課_下午茶風波": "L11",
+    "06_第12課_橘子": "L12",
+}
+
+
+def load_lesson_vocab_data():
+    """從 左右為難/data/lessons_07_09.js 與 lessons_10_12.js 載入各課生字題庫"""
+    js_code = (
+        "global.window={};"
+        "require('./左右為難/data/lessons_07_09.js');"
+        "require('./左右為難/data/lessons_10_12.js');"
+        "console.log(JSON.stringify(window.EXTRA_VOCAB_DATA));"
+    )
+    out = subprocess.check_output(["node", "-e", js_code], cwd=ROOT_DIR, encoding="utf-8")
+    return json.loads(out)
+
+
+def build_vocab_typo_items(exam_prefix, vocab_list):
+    """以該課「生字」為主體建立抓錯別字偵探題目"""
+    items = []
+    for entry in vocab_list:
+        correct = entry["char"]
+        wrong = entry["wrong"]
+        # 挑選只含一個 {?} 且句中未出現 wrong 的句子，避免一題多個錯字或混淆
+        chosen_tpl = None
+        for s in entry.get("sentences", []):
+            if s.count("{?}") == 1 and wrong not in s:
+                chosen_tpl = s
+                break
+        if not chosen_tpl:
+            continue
+
+        sentence = chosen_tpl.replace("{?}", wrong)
+        distractors = [c for c in CHAR_DISTRACTORS.get(correct, []) if c != correct and c != wrong]
+        choices = [correct, wrong] + distractors[:2]
+        for fallback in ["因", "由", "成", "為", "的", "得"]:
+            if len(choices) >= 4:
+                break
+            if fallback not in choices:
+                choices.append(fallback)
+
+        items.append({
+            "id": f"{exam_prefix}_VTYPO_{len(items)+1}",
+            "type": "typo_hunter",
+            "sentence": sentence,
+            "wrong": wrong,
+            "correct": correct,
+            "choices": sorted(choices[:4]),
+            "explain": f"本課生字「{correct}」：正確寫法為「{correct}」，勿誤寫成「{wrong}」。（原句：{chosen_tpl.replace('{?}', correct)}）",
+            "tag": f"生字改錯（{correct}）"
+        })
+        if len(items) >= 6:
+            break
+    return items
+
+
 def build_typo_items(exam_prefix, sec):
     items = []
     for idx, it in enumerate(sec.get("items", [])):
@@ -615,19 +677,21 @@ def build_reading_qa(exam_prefix, sections):
 
 
 def main():
+    vocab_db = load_lesson_vocab_data()
     islands = []
     for exam in gre.EXAMS:
         prefix = exam["prefix"]
         meta = ISLAND_META[prefix]
         custom = CUSTOM_STAGE_ACTIVITIES[prefix]
 
-        typo_items = []
+        lkey = PREFIX_TO_LESSON_KEY.get(prefix)
+        typo_items = build_vocab_typo_items(prefix, vocab_db[lkey]) if lkey and lkey in vocab_db else []
         match_boards = []
         drag_boards = []
 
         for sec in exam["sections"]:
             stype = sec.get("type")
-            if stype == "typo":
+            if stype == "typo" and not typo_items:
                 typo_items.extend(build_typo_items(prefix, sec))
             elif stype == "word_zhuyin":
                 match_boards.extend(build_match_boards(prefix, sec))
@@ -642,10 +706,9 @@ def main():
 
         reading_items = build_reading_qa(prefix, exam["sections"])
 
-        # 組裝三階關卡
+        # 組裝三階關卡（第一關：4～5 題生字改錯 + 2 組連連看）
         stage1_questions = []
-        # 交替放入錯字抓蟲與連連看，避免單調
-        stage1_questions.extend(typo_items[:4])
+        stage1_questions.extend(typo_items[:5])
         stage1_questions.extend(match_boards[:2])
 
         stage2_questions = []
