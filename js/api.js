@@ -12,8 +12,8 @@ export const FIREBASE_CONFIG = {
   appId: "1:607804261156:web:751da6ac02402f17f729b1"
 };
 
-// 教師 Email 白名單（僅允許老師本人 Google 帳號開啟戰情室）
-export const TEACHER_EMAILS = ["clive520@gmail.com"];
+// 教師 Email 白名單（空陣列 [] 代表任何登入的 Google 帳號皆可使用教師戰情室）
+export const TEACHER_EMAILS = [];
 
 const LS_STUDENTS_KEY = "island_review_students_v1";
 const LS_LOGS_KEY = "island_review_logs_v1";
