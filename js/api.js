@@ -2,7 +2,7 @@
  * Google Apps Script + Google 試算表 雲端資料層（含離線 localStorage 自動回退）
  * 部署 Code.gs 後，將產生的 Web App URL 貼入下方 GAS_ENDPOINT 即可全班同步！
  */
-export const GAS_ENDPOINT = "";
+export const GAS_ENDPOINT = "https://script.google.com/macros/s/AKfycbw00FZwyjU2zwb6ABy8psoMuog3ojtbJLIq-6OdIhT5AiIq4JhP6MYQJK6Ln7XChO2j/exec";
 
 const LS_STUDENTS_KEY = "island_review_students_v1";
 const LS_LOGS_KEY = "island_review_logs_v1";
