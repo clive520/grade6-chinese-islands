@@ -324,10 +324,94 @@ select, input[type="text"], input[type="number"] {
 }
 
 .quiz-card {
+  position: relative;
+  overflow: visible;
   background: #ffffff;
   border-radius: 22px;
   padding: 24px;
   box-shadow: 0 24px 60px rgba(15, 23, 42, 0.32);
+}
+
+/* 遊戲化答題動畫與粒子 */
+.anim-pop-correct {
+  animation: popCorrect 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.35), 0 24px 60px rgba(15, 23, 42, 0.32);
+}
+
+.anim-shake-wrong {
+  animation: shakeWrong 0.42s ease;
+  box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.35), 0 24px 60px rgba(15, 23, 42, 0.32);
+}
+
+@keyframes popCorrect {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.025); }
+  100% { transform: scale(1); }
+}
+
+@keyframes shakeWrong {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-10px); }
+  40% { transform: translateX(10px); }
+  60% { transform: translateX(-6px); }
+  80% { transform: translateX(6px); }
+}
+
+.float-fx {
+  position: absolute;
+  top: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 18px;
+  border-radius: 999px;
+  font-size: 18px;
+  font-weight: 900;
+  pointer-events: none;
+  z-index: 30;
+  animation: floatScore 1.05s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.16);
+}
+
+.float-fx.is-win {
+  background: linear-gradient(135deg, #fef08a, #f59e0b);
+  color: #78350f;
+}
+
+.float-fx.is-miss {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.streak-tag {
+  background: #ef4444;
+  color: #ffffff;
+  font-size: 13px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  margin-left: 6px;
+}
+
+@keyframes floatScore {
+  0% { opacity: 0; transform: translate(-50%, 14px) scale(0.8); }
+  20% { opacity: 1; transform: translate(-50%, -6px) scale(1.08); }
+  100% { opacity: 0; transform: translate(-50%, -52px) scale(1); }
+}
+
+.fx-confetti {
+  position: absolute;
+  top: 45%;
+  left: 50%;
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  pointer-events: none;
+  z-index: 25;
+  animation: confettiBurst 0.78s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes confettiBurst {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(0deg); }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--tx)), calc(-50% + var(--ty))) scale(0.5) rotate(240deg); }
 }
 
 .quiz-topbar {

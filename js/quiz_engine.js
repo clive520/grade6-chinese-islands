@@ -14,6 +14,7 @@ export class QuizEngine {
     this.wrongQueue = [];
     this.currentList = [];
     this.sessionScore = 0;
+    this.streak = 0;
   }
 
   startIsland(islandData) {
@@ -23,6 +24,7 @@ export class QuizEngine {
     this.inDrillMode = false;
     this.wrongQueue = [];
     this.sessionScore = 0;
+    this.streak = 0;
     this._loadCurrentStage();
     this.render();
   }
@@ -60,16 +62,61 @@ export class QuizEngine {
     }
 
     if (isCorrect) {
-      sfx.correct();
-      this.sessionScore += this.inDrillMode ? 5 : 15;
+      this.streak += 1;
+      sfx.correct(this.streak);
+      const pts = this.inDrillMode ? 5 : 15;
+      this.sessionScore += pts;
       if (this.inDrillMode) {
         // 從錯題清單移除這一題
         this.wrongQueue = this.wrongQueue.filter((q) => q.id !== question.id);
       }
+      this._triggerGameEffect(true, pts);
     } else {
+      this.streak = 0;
       sfx.wrong();
       if (!this.wrongQueue.some((q) => q.id === question.id)) {
         this.wrongQueue.push(question);
+      }
+      this._triggerGameEffect(false, 0);
+    }
+  }
+
+  _triggerGameEffect(isCorrect, pts) {
+    const card = this.panelEl.querySelector(".quiz-card");
+    if (!card) return;
+
+    // 1. 卡片震動或彈跳動畫
+    card.classList.remove("anim-pop-correct", "anim-shake-wrong");
+    void card.offsetWidth;
+    card.classList.add(isCorrect ? "anim-pop-correct" : "anim-shake-wrong");
+
+    // 2. 漂浮得分／連擊提示
+    const floater = document.createElement("div");
+    floater.className = `float-fx ${isCorrect ? "is-win" : "is-miss"}`;
+    if (isCorrect) {
+      floater.innerHTML = this.streak >= 2
+        ? `+${pts} ⭐ <span class="streak-tag">🔥 ${this.streak} 連擊！</span>`
+        : `+${pts} ⭐`;
+    } else {
+      floater.textContent = "💪 收入島嶼特訓！";
+    }
+    card.appendChild(floater);
+    setTimeout(() => floater.remove(), 1100);
+
+    // 3. 答對時噴發彩色慶祝粒子
+    if (isCorrect) {
+      const colors = ["#fbbf24", "#10b981", "#3b82f6", "#ec4899", "#f97316"];
+      const count = this.streak >= 2 ? 26 : 16;
+      for (let i = 0; i < count; i++) {
+        const dot = document.createElement("span");
+        dot.className = "fx-confetti";
+        dot.style.background = colors[i % colors.length];
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+        const dist = 60 + Math.random() * 90;
+        dot.style.setProperty("--tx", `${Math.cos(angle) * dist}px`);
+        dot.style.setProperty("--ty", `${Math.sin(angle) * dist - 30}px`);
+        card.appendChild(dot);
+        setTimeout(() => dot.remove(), 800);
       }
     }
   }
@@ -104,6 +151,7 @@ export class QuizEngine {
       if (this.stageIdx < this.island.stages.length - 1) {
         this.stageIdx++;
         this._loadCurrentStage();
+        sfx.stageClear();
         this._renderStageBanner();
         return;
       }
