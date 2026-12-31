@@ -1,23 +1,14 @@
 /**
- * Firebase Firestore + Auth 雲端資料層（含離線 localStorage 自動回退）
- * 1. 請至 Firebase Console 建立專案後，將 firebaseConfig 貼到下方。
- * 2. 若 apiKey 留空，系統會自動以本機 localStorage 運作，方便先離線測試！
+ * Google Apps Script + Google 試算表 雲端資料層（含離線 localStorage 自動回退）
+ * 部署 Code.gs 後，將產生的 Web App URL 貼入下方 GAS_ENDPOINT 即可全班同步！
  */
-export const FIREBASE_CONFIG = {
-  apiKey: "AIzaSyDm2MCsTFcQjQx-J-YZyV9tFCI_RT0xWps",
-  authDomain: "my-teaching-tools-235a0.firebaseapp.com",
-  projectId: "my-teaching-tools-235a0",
-  storageBucket: "my-teaching-tools-235a0.firebasestorage.app",
-  messagingSenderId: "607804261156",
-  appId: "1:607804261156:web:751da6ac02402f17f729b1"
-};
-
-// 教師 Email 白名單（空陣列 [] 代表任何登入的 Google 帳號皆可使用教師戰情室）
-export const TEACHER_EMAILS = [];
+export const GAS_ENDPOINT = "";
 
 const LS_STUDENTS_KEY = "island_review_students_v1";
 const LS_LOGS_KEY = "island_review_logs_v1";
 const LS_CONFIG_KEY = "island_review_config_v1";
+const LS_TEACHER_KEY = "island_review_teacher_v1";
+const LS_TEACHERS_DB_KEY = "island_review_teachers_db_v1";
 
 const DEFAULT_CLASS_CONFIG = {
   classes: ["601", "602", "603"],
@@ -26,46 +17,30 @@ const DEFAULT_CLASS_CONFIG = {
 
 class CloudAPI {
   constructor() {
-    this.isFirebaseEnabled = Boolean(FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.projectId);
-    this.app = null;
-    this.db = null;
-    this.auth = null;
-    this.fb = null; // 動態載入的 Firebase SDK 模組
-    this.initPromise = null;
+    this.isCloudEnabled = Boolean(GAS_ENDPOINT && GAS_ENDPOINT.startsWith("https://"));
   }
 
-  async init() {
-    if (!this.isFirebaseEnabled) return false;
-    if (this.initPromise) return this.initPromise;
+  async _get(params) {
+    const qs = new URLSearchParams(params).toString();
+    const res = await fetch(`${GAS_ENDPOINT}?${qs}`, { method: "GET" });
+    return await res.json();
+  }
 
-    this.initPromise = (async () => {
-      try {
-        const [appMod, authMod, fsMod] = await Promise.all([
-          import("https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js"),
-          import("https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js"),
-          import("https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js")
-        ]);
-        this.app = appMod.initializeApp(FIREBASE_CONFIG);
-        this.auth = authMod.getAuth(this.app);
-        this.db = fsMod.getFirestore(this.app);
-        this.fb = { ...authMod, ...fsMod };
-        return true;
-      } catch (err) {
-        console.warn("Firebase 初始化失敗，自動切換為本機模式：", err);
-        this.isFirebaseEnabled = false;
-        return false;
-      }
-    })();
-
-    return this.initPromise;
+  async _post(payload) {
+    // 使用 text/plain 避開瀏覽器對 script.google.com 的 CORS preflight
+    const res = await fetch(GAS_ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(payload)
+    });
+    return await res.json();
   }
 
   // ---------------------------------------------------------------------------
   // 班級與座號設定
   // ---------------------------------------------------------------------------
   async getClassConfig() {
-    await this.init();
-    if (!this.isFirebaseEnabled) {
+    if (!this.isCloudEnabled) {
       try {
         const raw = localStorage.getItem(LS_CONFIG_KEY);
         return raw ? { ...DEFAULT_CLASS_CONFIG, ...JSON.parse(raw) } : { ...DEFAULT_CLASS_CONFIG };
@@ -74,29 +49,30 @@ class CloudAPI {
       }
     }
     try {
-      const { doc, getDoc } = this.fb;
-      const snap = await getDoc(doc(this.db, "islands_config", "classroom"));
-      if (snap.exists()) {
-        return { ...DEFAULT_CLASS_CONFIG, ...snap.data() };
+      const data = await this._get({ action: "getConfig" });
+      if (data.ok) {
+        return {
+          classes: data.classes?.length ? data.classes : DEFAULT_CLASS_CONFIG.classes,
+          maxSeat: data.maxSeat || 30
+        };
       }
     } catch (err) {
-      console.warn("讀取雲端班級設定失敗，改用預設設定：", err);
+      console.warn("讀取試算表班級設定失敗，改用預設：", err);
     }
     return { ...DEFAULT_CLASS_CONFIG };
   }
 
-  async saveClassConfig(cfg) {
-    await this.init();
+  async saveClassConfig(cfg, teacherEmail = "") {
     const clean = {
       classes: Array.isArray(cfg.classes) && cfg.classes.length ? cfg.classes : DEFAULT_CLASS_CONFIG.classes,
       maxSeat: Math.max(1, Math.min(60, Number(cfg.maxSeat) || 30))
     };
-    if (!this.isFirebaseEnabled) {
+    if (!this.isCloudEnabled) {
       localStorage.setItem(LS_CONFIG_KEY, JSON.stringify(clean));
       return clean;
     }
-    const { doc, setDoc } = this.fb;
-    await setDoc(doc(this.db, "islands_config", "classroom"), clean, { merge: true });
+    const res = await this._post({ action: "saveClassConfig", email: teacherEmail, ...clean });
+    if (!res.ok) throw new Error(res.error || "儲存班級設定失敗");
     return clean;
   }
 
@@ -104,25 +80,21 @@ class CloudAPI {
   // 學生進度讀寫（免登入，依 班級-座號 識別）
   // ---------------------------------------------------------------------------
   async loadStudent(className, seatNo) {
-    await this.init();
     const key = `${className}-${seatNo}`;
-    if (!this.isFirebaseEnabled) {
+    if (!this.isCloudEnabled) {
       const map = this._getLocalStudents();
       return map[key] || null;
     }
     try {
-      const { doc, getDoc } = this.fb;
-      const snap = await getDoc(doc(this.db, "islands_students", key));
-      return snap.exists() ? snap.data() : null;
+      const res = await this._get({ action: "loadStudent", className, seatNo });
+      return res.ok && res.found ? res.student : null;
     } catch (err) {
-      console.warn("讀取雲端學生進度失敗，改用本機紀錄：", err);
-      const map = this._getLocalStudents();
-      return map[key] || null;
+      console.warn("讀取試算表學生進度失敗，改用本機：", err);
+      return this._getLocalStudents()[key] || null;
     }
   }
 
   async saveStudentProgress(student, logs = []) {
-    await this.init();
     const key = `${student.className}-${student.seatNo}`;
     const payload = {
       studentKey: key,
@@ -136,115 +108,121 @@ class CloudAPI {
       updatedAt: new Date().toISOString()
     };
 
-    if (!this.isFirebaseEnabled) {
-      const map = this._getLocalStudents();
-      map[key] = payload;
-      localStorage.setItem(LS_STUDENTS_KEY, JSON.stringify(map));
-
-      if (logs.length > 0) {
-        const oldLogs = this._getLocalLogs();
-        const stamped = logs.map((l) => ({ ...l, studentKey: key, className: payload.className, seatNo: payload.seatNo, at: payload.updatedAt }));
-        localStorage.setItem(LS_LOGS_KEY, JSON.stringify([...oldLogs, ...stamped].slice(-500)));
-      }
-      return payload;
+    // 先存一份到本機當快取
+    const map = this._getLocalStudents();
+    map[key] = payload;
+    localStorage.setItem(LS_STUDENTS_KEY, JSON.stringify(map));
+    if (logs.length > 0) {
+      const oldLogs = this._getLocalLogs();
+      const stamped = logs.map((l) => ({ ...l, studentKey: key, className: payload.className, seatNo: payload.seatNo }));
+      localStorage.setItem(LS_LOGS_KEY, JSON.stringify([...oldLogs, ...stamped].slice(-500)));
     }
 
-    const { doc, setDoc, collection, addDoc } = this.fb;
-    await setDoc(doc(this.db, "islands_students", key), payload, { merge: true });
-    if (logs.length > 0) {
-      const colRef = collection(this.db, "islands_answer_logs");
-      await Promise.all(
-        logs.map((l) =>
-          addDoc(colRef, {
-            ...l,
-            studentKey: key,
-            className: payload.className,
-            seatNo: payload.seatNo,
-            createdAt: payload.updatedAt
-          })
-        )
-      );
+    if (this.isCloudEnabled) {
+      try {
+        await this._post({ action: "saveProgress", ...payload, logs });
+      } catch (err) {
+        console.warn("寫入試算表失敗（已先暫存本機）：", err);
+      }
     }
     return payload;
   }
 
   // ---------------------------------------------------------------------------
-  // 教師驗證與戰情室即時監看
+  // 教師 Email + 密碼 登入／註冊開班
   // ---------------------------------------------------------------------------
-  async signInTeacher() {
-    await this.init();
-    if (!this.isFirebaseEnabled) {
-      return { email: "teacher@demo.local", displayName: "教師（本機預覽模式）", isDemo: true };
+  async loginTeacher(email, password) {
+    const cleanEmail = String(email || "").trim().toLowerCase();
+    const cleanPw = String(password || "").trim();
+    if (!cleanEmail || !cleanPw) throw new Error("請輸入 Email 與密碼");
+
+    if (!this.isCloudEnabled) {
+      const db = this._getLocalTeachers();
+      if (db[cleanEmail] && db[cleanEmail].password !== cleanPw) {
+        throw new Error("密碼錯誤，請再試一次");
+      }
+      const user = db[cleanEmail]
+        ? { email: cleanEmail, displayName: db[cleanEmail].name, isDemo: true }
+        : { email: cleanEmail, displayName: cleanEmail.split("@")[0] + "（本機預覽）", isDemo: true };
+      sessionStorage.setItem(LS_TEACHER_KEY, JSON.stringify(user));
+      return user;
     }
-    const { GoogleAuthProvider, signInWithPopup } = this.fb;
-    const provider = new GoogleAuthProvider();
-    const res = await signInWithPopup(this.auth, provider);
-    const email = res.user?.email || "";
-    if (TEACHER_EMAILS.length > 0 && !TEACHER_EMAILS.includes(email)) {
-      await this.signOutTeacher();
-      throw new Error(`帳號 ${email} 不在教師白名單中，請聯繫管理員。`);
+
+    const res = await this._post({ action: "teacherLogin", email: cleanEmail, password: cleanPw });
+    if (!res.ok) throw new Error(res.error || "登入失敗");
+    sessionStorage.setItem(LS_TEACHER_KEY, JSON.stringify(res.teacher));
+    return res.teacher;
+  }
+
+  async registerTeacher(email, name, password) {
+    const cleanEmail = String(email || "").trim().toLowerCase();
+    const cleanName = String(name || "").trim() || cleanEmail.split("@")[0];
+    const cleanPw = String(password || "").trim();
+    if (!cleanEmail || !cleanPw) throw new Error("請填寫 Email 與密碼");
+
+    if (!this.isCloudEnabled) {
+      const db = this._getLocalTeachers();
+      if (db[cleanEmail]) throw new Error("此 Email 已在本機註冊過，請直接登入");
+      db[cleanEmail] = { name: cleanName, password: cleanPw };
+      localStorage.setItem(LS_TEACHERS_DB_KEY, JSON.stringify(db));
+      const user = { email: cleanEmail, displayName: cleanName, isDemo: true };
+      sessionStorage.setItem(LS_TEACHER_KEY, JSON.stringify(user));
+      return user;
     }
-    return { email, displayName: res.user?.displayName || email, isDemo: false };
+
+    const res = await this._post({ action: "teacherRegister", email: cleanEmail, name: cleanName, password: cleanPw });
+    if (!res.ok) throw new Error(res.error || "註冊失敗");
+    sessionStorage.setItem(LS_TEACHER_KEY, JSON.stringify(res.teacher));
+    return res.teacher;
   }
 
   async signOutTeacher() {
-    if (this.isFirebaseEnabled && this.auth && this.fb) {
-      await this.fb.signOut(this.auth);
-    }
+    sessionStorage.removeItem(LS_TEACHER_KEY);
   }
 
   getCurrentTeacher() {
-    if (!this.isFirebaseEnabled || !this.auth) return null;
-    const u = this.auth.currentUser;
-    return u ? { email: u.email, displayName: u.displayName || u.email } : null;
+    try {
+      const raw = sessionStorage.getItem(LS_TEACHER_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
   }
 
-  subscribeDashboard(onUpdate) {
-    if (!this.isFirebaseEnabled) {
-      const emit = () => {
-        const students = Object.values(this._getLocalStudents());
-        const logs = this._getLocalLogs();
-        onUpdate({ students, logs });
-      };
-      emit();
-      const timer = setInterval(emit, 3000);
-      return () => clearInterval(timer);
-    }
+  subscribeDashboard(teacherEmail, onUpdate) {
+    let stopped = false;
+    const poll = async () => {
+      if (stopped) return;
+      if (!this.isCloudEnabled) {
+        onUpdate({ students: Object.values(this._getLocalStudents()), logs: this._getLocalLogs() });
+        return;
+      }
+      try {
+        const res = await this._get({ action: "getDashboard", email: teacherEmail });
+        if (res.ok && !stopped) {
+          onUpdate({ students: res.students || [], logs: res.logs || [] });
+        }
+      } catch (err) {
+        console.warn("更新戰情室失敗：", err);
+      }
+    };
 
-    const { collection, onSnapshot, query, limit } = this.fb;
-    let latestStudents = [];
-    let latestLogs = [];
-
-    const unsubStudents = onSnapshot(collection(this.db, "islands_students"), (snap) => {
-      latestStudents = snap.docs.map((d) => d.data());
-      onUpdate({ students: latestStudents, logs: latestLogs });
-    });
-
-    const unsubLogs = onSnapshot(query(collection(this.db, "islands_answer_logs"), limit(400)), (snap) => {
-      latestLogs = snap.docs.map((d) => d.data());
-      onUpdate({ students: latestStudents, logs: latestLogs });
-    });
-
+    poll();
+    const timer = setInterval(poll, this.isCloudEnabled ? 5000 : 3000);
     return () => {
-      unsubStudents();
-      unsubLogs();
+      stopped = true;
+      clearInterval(timer);
     };
   }
 
   _getLocalStudents() {
-    try {
-      return JSON.parse(localStorage.getItem(LS_STUDENTS_KEY) || "{}");
-    } catch {
-      return {};
-    }
+    try { return JSON.parse(localStorage.getItem(LS_STUDENTS_KEY) || "{}"); } catch { return {}; }
   }
-
   _getLocalLogs() {
-    try {
-      return JSON.parse(localStorage.getItem(LS_LOGS_KEY) || "[]");
-    } catch {
-      return [];
-    }
+    try { return JSON.parse(localStorage.getItem(LS_LOGS_KEY) || "[]"); } catch { return []; }
+  }
+  _getLocalTeachers() {
+    try { return JSON.parse(localStorage.getItem(LS_TEACHERS_DB_KEY) || "{}"); } catch { return {}; }
   }
 }
 

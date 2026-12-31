@@ -1,7 +1,7 @@
 import { api } from "./api.js";
 
 /**
- * 內建教師戰情室（支援 Firebase Google 登入、班級座號設定、即時動態與錯題熱區）
+ * 內建教師戰情室（Google 試算表後端：支援教師 Email 登入／註冊開班、班級座號設定與錯題熱區）
  */
 export class TeacherDashboard {
   constructor(modalEl, islandsData, onConfigUpdated) {
@@ -13,6 +13,7 @@ export class TeacherDashboard {
     this.classConfig = { classes: ["601", "602", "603"], maxSeat: 30 };
     this.selectedClass = "601";
     this.latestData = { students: [], logs: [] };
+    this.authMode = "login"; // "login" | "register"
   }
 
   async open() {
@@ -39,30 +40,69 @@ export class TeacherDashboard {
   }
 
   _renderLoginGate(errMsg = "") {
-    const modeLabel = api.isFirebaseEnabled
-      ? "使用教師 Google 帳號登入即可即時查看全班成績與動態"
-      : "目前尚未綁定 Firebase（本機預覽模式），可直接進入查看本機測試紀錄";
+    const isReg = this.authMode === "register";
+    const modeLabel = api.isCloudEnabled
+      ? "已連接 Google 試算表雲端資料庫，請輸入教師 Email 與密碼"
+      : "目前為本機預覽模式（尚未填入試算表網址），可輸入任意 Email 測試戰情室";
 
     this.modalEl.innerHTML = `
       <div class="dash-card dash-login">
         <button class="btn-close-dash" id="btn-close-dash">✕</button>
-        <div class="dash-badge">👨‍🏫 教師專用</div>
-        <h2>教師戰情室登入</h2>
+        <div class="dash-badge">👨‍🏫 教師戰情室</div>
+        <h2>${isReg ? "註冊新教師帳號" : "教師登入"}</h2>
         <p class="dash-sub">${modeLabel}</p>
+
+        <div class="dash-tabs" style="justify-content:center; margin-bottom:14px;">
+          <button class="tab-btn ${!isReg ? "active" : ""}" id="tab-login">登入戰情室</button>
+          <button class="tab-btn ${isReg ? "active" : ""}" id="tab-register">新教師註冊開班</button>
+        </div>
+
         ${errMsg ? `<div class="dash-error">${errMsg}</div>` : ""}
-        <button class="btn-primary btn-lg" id="btn-google-login">
-          ${api.isFirebaseEnabled ? "🔐 使用 Google 帳號登入" : "🚀 進入教師戰情室（本機預覽）"}
+
+        <div style="display:flex; flex-direction:column; gap:10px; text-align:left; margin-bottom:14px;">
+          <label style="font-size:13px; font-weight:700;">
+            教師 Email（Gmail 或學校信箱）
+            <input type="text" id="t-email" placeholder="teacher@gmail.com" />
+          </label>
+          ${isReg ? `
+            <label style="font-size:13px; font-weight:700;">
+              教師姓名
+              <input type="text" id="t-name" placeholder="例如：陳老師" />
+            </label>
+          ` : ""}
+          <label style="font-size:13px; font-weight:700;">
+            密碼
+            <input type="password" id="t-pass" placeholder="請輸入密碼" style="width:100%; padding:10px 12px; border:2px solid #cbd5e1; border-radius:12px; font-size:15px; background:#f8fafc;" />
+          </label>
+        </div>
+
+        <button class="btn-primary btn-lg" id="btn-auth-submit">
+          ${isReg ? "✨ 註冊並進入戰情室" : "🔐 登入教師戰情室"}
         </button>
       </div>
     `;
 
     this.modalEl.querySelector("#btn-close-dash").addEventListener("click", () => this.close());
-    this.modalEl.querySelector("#btn-google-login").addEventListener("click", async () => {
+    this.modalEl.querySelector("#tab-login").addEventListener("click", () => {
+      this.authMode = "login";
+      this._renderLoginGate();
+    });
+    this.modalEl.querySelector("#tab-register").addEventListener("click", () => {
+      this.authMode = "register";
+      this._renderLoginGate();
+    });
+
+    this.modalEl.querySelector("#btn-auth-submit").addEventListener("click", async () => {
+      const email = this.modalEl.querySelector("#t-email").value;
+      const pass = this.modalEl.querySelector("#t-pass").value;
+      const name = isReg ? this.modalEl.querySelector("#t-name").value : "";
       try {
-        this.teacherUser = await api.signInTeacher();
+        this.teacherUser = isReg
+          ? await api.registerTeacher(email, name, pass)
+          : await api.loginTeacher(email, pass);
         this._startLive();
       } catch (err) {
-        this._renderLoginGate(err.message || "登入失敗，請再試一次");
+        this._renderLoginGate(err.message || "操作失敗，請再試一次");
       }
     });
   }
@@ -70,7 +110,7 @@ export class TeacherDashboard {
   _startLive() {
     this._renderDashboard();
     if (this.unsubscribe) this.unsubscribe();
-    this.unsubscribe = api.subscribeDashboard((data) => {
+    this.unsubscribe = api.subscribeDashboard(this.teacherUser.email, (data) => {
       this.latestData = data;
       this._updateStatsView();
     });
@@ -86,7 +126,7 @@ export class TeacherDashboard {
         <div class="dash-header">
           <div>
             <h2>📊 六上國語期末考・教師戰情室</h2>
-            <span class="dash-user">登入身分：${this.teacherUser?.displayName || "教師"}</span>
+            <span class="dash-user">登入教師：${this.teacherUser?.displayName || "教師"}（${this.teacherUser?.email || ""}）</span>
           </div>
           <div class="dash-actions">
             <button class="btn-secondary" id="btn-toggle-cfg">⚙️ 班級座號設定</button>
@@ -108,7 +148,6 @@ export class TeacherDashboard {
         </div>
 
         <div class="dash-tabs" id="dash-tabs">${classTabs}</div>
-
         <div class="dash-summary" id="dash-summary"></div>
 
         <div class="dash-grid">
@@ -142,7 +181,7 @@ export class TeacherDashboard {
       const rawCls = this.modalEl.querySelector("#inp-classes").value;
       const classes = rawCls.split(/[,，\s]+/).map((s) => s.trim()).filter(Boolean);
       const maxSeat = Number(this.modalEl.querySelector("#inp-max-seat").value) || 30;
-      this.classConfig = await api.saveClassConfig({ classes, maxSeat });
+      this.classConfig = await api.saveClassConfig({ classes, maxSeat }, this.teacherUser.email);
       if (!this.classConfig.classes.includes(this.selectedClass)) {
         this.selectedClass = this.classConfig.classes[0];
       }
@@ -182,7 +221,6 @@ export class TeacherDashboard {
       <div class="stat-pill">平均積分：<strong>${avgScore}</strong></div>
     `;
 
-    // 矩陣表頭
     const islandHeaders = this.islandsData
       .map((isl) => `<th title="${isl.name}">${isl.lessonNum === 99 ? "燈塔" : `L${isl.lessonNum}`}</th>`)
       .join("");
@@ -217,7 +255,6 @@ export class TeacherDashboard {
     rowsHtml += "</tbody>";
     matrixEl.innerHTML = rowsHtml;
 
-    // 錯題熱區 Top 5
     const wrongLogs = this.latestData.logs.filter(
       (l) => !l.correct && String(l.className) === String(this.selectedClass)
     );
